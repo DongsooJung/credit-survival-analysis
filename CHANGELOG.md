@@ -16,6 +16,7 @@
 - `SurvivalResult`에 `standard_errors`, `time_ratios`, `ancillary` 필드와 BIC 추가.
 - `pyproject.toml` 패키징, ruff 린트, 커버리지 90% 게이트, sdist·wheel 빌드 검사 CI.
 - lifelines 0.30 대조 기준값 회귀 테스트, 노트북 실행 결과와 검증 데이터 성능 비교.
+- `publish.yml`: GitHub 릴리스 발행 시 테스트 → 태그·버전 일치 검사 → PyPI Trusted Publishing 배포.
 
 ### Changed
 - `CoxModel` 표준오차를 BFGS 근사 역헤시안 대신 관측 정보행렬(해석적 헤시안)로 계산. lifelines와 소수 5자리까지 일치.
