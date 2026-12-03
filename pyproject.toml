@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "credit-survival"
+dynamic = ["version"]
+description = "Dependency-light survival analysis for corporate credit risk: Cox PH, AFT, Random Survival Forest, C-index and IPCW Brier score in pure numpy/scipy"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Dongsoo Jung", email = "jds068888@gmail.com" }]
+keywords = [
+    "survival-analysis",
+    "credit-risk",
+    "cox-proportional-hazards",
+    "accelerated-failure-time",
+    "random-survival-forest",
+    "concordance-index",
+    "brier-score",
+    "default-prediction",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+# 모형은 numpy·scipy 만으로 구현되어 코어 설치가 가볍다.
+dependencies = [
+    "numpy>=1.26.0",
+    "pandas>=2.1.0",
+    "scipy>=1.11.0",
+]
+
+[project.optional-dependencies]
+parquet = ["pyarrow>=14.0.0"]
+viz = ["matplotlib>=3.8.0"]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.17.6,<0.18",
+    "build>=1.0.0",
+    "twine>=5.0.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/DongsooJung/credit-survival-analysis"
+Repository = "https://github.com/DongsooJung/credit-survival-analysis"
+Issues = "https://github.com/DongsooJung/credit-survival-analysis/issues"
+Changelog = "https://github.com/DongsooJung/credit-survival-analysis/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "credit_surv.__version__" }
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["credit_surv"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP007", "UP045", "B905"]

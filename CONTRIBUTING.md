@@ -10,7 +10,9 @@ valuable.
 git clone https://github.com/DongsooJung/credit-survival-analysis.git
 cd credit-survival-analysis
 python -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -e ".[dev]"
+ruff check src tests
+pytest --cov --cov-fail-under=90
 ```
 
 ## Contribution flow

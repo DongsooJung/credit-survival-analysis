@@ -2,11 +2,13 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "credit-survival-analysis: Survival models and machine learning for Korean corporate credit risk"
 abstract: >-
-  Analysis code for Korean corporate credit risk assessment: Cox proportional
-  hazards models, random survival forests, and evaluation pipelines.
+  Dependency-light survival analysis for Korean corporate credit risk:
+  Cox proportional hazards with Schoenfeld diagnostics, accelerated failure
+  time models, random survival forests, C-index and IPCW Brier score,
+  implemented in numpy/scipy and validated against lifelines.
 type: software
-version: 0.1.0
-date-released: "2026-11-25"
+version: 0.2.0
+date-released: "2026-12-03"
 license: MIT
 repository-code: "https://github.com/DongsooJung/credit-survival-analysis"
 keywords:
