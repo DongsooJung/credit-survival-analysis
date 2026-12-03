@@ -89,9 +89,11 @@ def _km_censoring_survival(durations: np.ndarray, events: np.ndarray):
     km = KaplanMeier().fit(durations, 1 - np.asarray(events, dtype=int))
     times, surv = km.timeline_, km.survival_
 
-    def G(t):
+    def G(t, left: bool = False):
+        """G(t), left=True 면 좌극한 G(t−) (t 시점의 검열 감소 직전 값)."""
         t = np.atleast_1d(np.asarray(t, dtype=float))
-        pos = np.searchsorted(times, t, side="right") - 1
+        side = "left" if left else "right"
+        pos = np.searchsorted(times, t, side=side) - 1
         out = np.where(pos >= 0, surv[np.clip(pos, 0, None)], 1.0)
         return out
 
@@ -108,7 +110,7 @@ def brier_score(
 ) -> float:
     """IPCW Brier score at time t (Graf et al. 1999).
 
-    BS(t) = 1/n Σ [ Ŝ(t|x_i)² · 1(T_i ≤ t, δ_i=1) / G(T_i)
+    BS(t) = 1/n Σ [ Ŝ(t|x_i)² · 1(T_i ≤ t, δ_i=1) / G(T_i−)
                    + (1 − Ŝ(t|x_i))² · 1(T_i > t) / G(t) ]
 
     T_i ≤ t 에서 검열된 관측은 가중치 0 이다.
@@ -131,7 +133,9 @@ def brier_score(
     G = _km_censoring_survival(np.asarray(train_durations), np.asarray(train_events))
 
     g_t = max(float(G(t)[0]), 1e-12)
-    g_ti = np.maximum(G(d), 1e-12)
+    # 사건 관측은 사건 직전까지 검열되지 않았을 확률 G(T_i−) 로 가중한다.
+    # (같은 기록시간의 검열이 사건 가중치를 키우지 않도록 좌극한을 쓴다.)
+    g_ti = np.maximum(G(d, left=True), 1e-12)
     had_event = (d <= t) & (e == 1)
     still_alive = d > t
     contrib = np.where(had_event, s ** 2 / g_ti, 0.0)
@@ -227,6 +231,18 @@ def _wald_p_values(coef: np.ndarray, se: np.ndarray) -> np.ndarray:
     return 2.0 * stats.norm.sf(np.abs(z))
 
 
+def _as_binary_events(values) -> np.ndarray:
+    """사건 지표를 0/1 정수로. 0/1 이외 값(0.5, 2 등)은 잘라내지 않고 거부한다."""
+    arr = np.asarray(values)
+    if arr.dtype == np.bool_:
+        return arr.astype(int)
+    num = pd.to_numeric(pd.Series(arr.ravel()), errors="coerce").to_numpy(dtype=float)
+    if np.isnan(num).any() or not np.isin(num, (0.0, 1.0)).all():
+        bad = sorted({str(v) for v in arr.ravel()[~np.isin(num, (0.0, 1.0))]})[:5]
+        raise ValueError(f"event 는 0/1 이어야 합니다 (발견된 값: {bad}).")
+    return num.astype(int).reshape(arr.shape)
+
+
 def _parse_survival_target(y, n: int) -> tuple[np.ndarray, np.ndarray]:
     """y 를 (durations, events) 로 정규화.
 
@@ -241,23 +257,21 @@ def _parse_survival_target(y, n: int) -> tuple[np.ndarray, np.ndarray]:
         ecol = cols.get("event") or cols.get("status")
         if dcol is None or ecol is None:
             raise ValueError("DataFrame y 에는 duration/event 열이 있어야 합니다.")
-        d, e = y[dcol].to_numpy(float), y[ecol].to_numpy(int)
+        d, e = y[dcol].to_numpy(float), y[ecol].to_numpy()
     elif isinstance(y, np.ndarray) and y.dtype.names and len(y.dtype.names) == 2:
         f0, f1 = y.dtype.names
         if y.dtype[f0] == np.bool_:          # scikit-survival: (event, time)
-            e, d = y[f0].astype(int), y[f1].astype(float)
+            e, d = y[f0], y[f1].astype(float)
         else:
-            d, e = y[f0].astype(float), y[f1].astype(int)
+            d, e = y[f0].astype(float), y[f1]
     else:
         d, e = (np.asarray(a) for a in y)
-        d, e = d.astype(float), e.astype(int)
+        d = d.astype(float)
     if len(d) != n or len(e) != n:
         raise ValueError(f"y 길이({len(d)})가 X 행 수({n})와 다릅니다.")
     if np.any(d <= 0):
         raise ValueError("duration 은 0보다 커야 합니다.")
-    if not set(np.unique(e)) <= {0, 1}:
-        raise ValueError("event 는 0/1 이어야 합니다.")
-    return d, e
+    return d, _as_binary_events(e)
 
 
 # ======================================================================
@@ -388,7 +402,7 @@ class CoxModel:
     def fit(self, df: pd.DataFrame, covariates: list[str]) -> SurvivalResult:
         self.covariates_ = list(covariates)
         durations = df[self.duration_col].to_numpy(dtype=float)
-        events = df[self.event_col].to_numpy(dtype=int)
+        events = _as_binary_events(df[self.event_col].to_numpy())
         X = df[covariates].to_numpy(dtype=float)
 
         self.means_ = X.mean(axis=0)
@@ -611,7 +625,7 @@ class AFTModel:
     def fit(self, df: pd.DataFrame, covariates: list[str]) -> SurvivalResult:
         self.covariates_ = list(covariates)
         durations = df[self.duration_col].to_numpy(dtype=float)
-        events = df[self.event_col].to_numpy(dtype=int)
+        events = _as_binary_events(df[self.event_col].to_numpy())
         if np.any(durations <= 0):
             raise ValueError("AFT 모형은 duration > 0 이 필요합니다.")
         X = df[covariates].to_numpy(dtype=float)

@@ -339,6 +339,17 @@ class TestAFTModel:
         with pytest.raises(ValueError):
             AFTModel("gamma")
 
+    @pytest.mark.parametrize("model", [AFTModel(), CoxModel()])
+    def test_rejects_non_binary_event_codes(self, panel, model):
+        coded = panel.head(200).assign(event=lambda d: d["event"] * 2)   # 흔한 status=2 코딩
+        with pytest.raises(ValueError, match="0/1"):
+            model.fit(coded, COVS)
+
+    def test_accepts_boolean_events(self, panel):
+        as_bool = panel.assign(event=panel["event"].astype(bool))
+        r = AFTModel().fit(as_bool, COVS)
+        assert r.n_events == int(panel["event"].sum())
+
     def test_nonpositive_duration(self, panel):
         bad = panel.head(50).copy()
         bad.loc[bad.index[0], "duration"] = 0.0
@@ -409,6 +420,8 @@ class TestRSFModel:
             RSFModel().fit(X, ([1, 0, 3], [1, 0, 1]))         # duration ≤ 0
         with pytest.raises(ValueError):
             RSFModel().fit(X, ([1, 2, 3], [1, 2, 0]))         # event ∉ {0,1}
+        with pytest.raises(ValueError, match="0.5"):
+            RSFModel().fit(X, ([1, 2, 3], [1, 0.5, 0]))       # 소수 사건값은 잘라내지 않고 거부
         with pytest.raises(ValueError):
             RSFModel().fit(X, pd.DataFrame({"a": [1, 2, 3], "b": [1, 0, 1]}))
 
@@ -441,6 +454,16 @@ class TestBrier:
             panel["duration"], panel["event"],
             cox_fit[0].predict_survival_function(panel, times), times)
         assert 0 < ibs_cox < ibs_km < 0.25
+
+    def test_event_weight_uses_left_limit_with_tied_censoring(self):
+        # t=1 에 사건 1건과 검열 1건이 같이 기록됨. 사건 가중치는 G(1−)=1 이어야 한다.
+        d = np.array([1.0, 1.0, 2.0, 3.0])
+        e = np.array([1, 0, 1, 1])
+        s = np.array([0.2, 0.9, 0.8, 0.7])
+        t = 1.5
+        g_t = 0.75                                   # 검열 KM: t=1 에서 위험 4명 중 1명 검열
+        manual = (0.2 ** 2 / 1.0 + 0 + (1 - 0.8) ** 2 / g_t + (1 - 0.7) ** 2 / g_t) / 4
+        assert brier_score(d, e, s, t) == pytest.approx(manual)
 
     def test_invalid_times(self):
         with pytest.raises(ValueError):
