@@ -9,6 +9,7 @@ from analysis.ksic_classifier import (
     AmbiguousKsicVersionError,
     EmptyIndustryColumnError,
     EmptySampleError,
+    InvalidKsicCodeError,
     MissingIndustryColumnError,
     RuleTable,
     classify_frame,
@@ -161,7 +162,7 @@ class TestClassifier(unittest.TestCase):
         self.assertEqual(out.iloc[0]["vc_action"], "invalid")
 
     def test_non_numeric_strict_raises(self):
-        with self.assertRaises(Exception):
+        with self.assertRaises(InvalidKsicCodeError):
             classify_frame(
                 make_df([["A", "기타", "10"]]), self.table,
                 default_version="10", on_invalid="error",
